@@ -1,0 +1,42 @@
+{
+  "dense": {
+    "fwd_only_ms": 72.18209245000935,
+    "fwd_only_tokens_per_sec": 113490.7526499523,
+    "fwd_only_peak_mem_mb": 584.958984375,
+    "fwd_bwd_ms": 242.06541034999418,
+    "fwd_bwd_tokens_per_sec": 33842.09246647617,
+    "fwd_bwd_peak_mem_mb": 3888.94189453125
+  },
+  "moe_top1": {
+    "fwd_only_ms": 58.393132899993816,
+    "fwd_only_tokens_per_sec": 140290.46898425394,
+    "fwd_only_peak_mem_mb": 593.5263671875,
+    "fwd_bwd_ms": 202.43360819999907,
+    "fwd_bwd_tokens_per_sec": 40467.58872126866,
+    "fwd_bwd_peak_mem_mb": 3682.69384765625
+  },
+  "moe_top2": {
+    "fwd_only_ms": 69.35413380000455,
+    "fwd_only_tokens_per_sec": 118118.40983585989,
+    "fwd_only_peak_mem_mb": 593.5263671875,
+    "fwd_bwd_ms": 229.370983299998,
+    "fwd_bwd_tokens_per_sec": 35715.066841238375,
+    "fwd_bwd_peak_mem_mb": 4049.70947265625
+  },
+  "shared_routed": {
+    "fwd_only_ms": 66.73874795000074,
+    "fwd_only_tokens_per_sec": 122747.2832744371,
+    "fwd_only_peak_mem_mb": 593.517578125,
+    "fwd_bwd_ms": 224.47266064999667,
+    "fwd_bwd_tokens_per_sec": 36494.42197672869,
+    "fwd_bwd_peak_mem_mb": 3829.52294921875
+  },
+  "moe_matched": {
+    "fwd_only_ms": 85.72008569999525,
+    "fwd_only_tokens_per_sec": 95566.8666579559,
+    "fwd_only_peak_mem_mb": 623.1865234375,
+    "fwd_bwd_ms": 278.81173160000117,
+    "fwd_bwd_tokens_per_sec": 29381.83394575627,
+    "fwd_bwd_peak_mem_mb": 4435.14599609375
+  }
+}
