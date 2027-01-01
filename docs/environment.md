@@ -16,20 +16,49 @@ Recorded 2027-01-01, on the machine used to write this code (not Colab).
 This environment is used only to write, lint, and CPU-smoke-test code before it runs on Colab.
 It is NOT where any benchmark numbers are measured.
 
-## Colab GPU environment (to be filled in at the start of each Colab session)
+## Colab GPU environment
 
-**TODO — fill in immediately after connecting to a Colab GPU runtime, before any training:**
+Recorded 2027-01-01, via `notebooks/00_setup.ipynb` run on a Colab GPU runtime.
 
-- GPU name:
-- GPU VRAM:
-- CUDA version:
-- Driver version:
-- Colab-reported CU usage rate (from Resources panel):
-- PyTorch version (as installed on Colab):
-- transformers version (as installed on Colab — compare against the 5.27.1 pin below):
-- CPU model / system RAM (if available via `!cat /proc/cpuinfo`, `!free -h`):
+- GPU name: **Tesla T4**
+- GPU VRAM: **15.64 GB**
+- CUDA version (torch built with): **13.0**
+- Driver version: **580.82.07**
+- Colab-reported CU usage rate (from Resources panel): **TODO — not yet reported by user**
+- Python: 3.13.18
+- PyTorch: 2.14.1+cu130
+- transformers: 5.27.1 — **matches the `pyproject.toml` pin exactly**, no update needed
+- datasets: 5.2.0
+- CPU model: Intel(R) Xeon(R) CPU @ 2.00GHz
+- System RAM: 12 GiB total (~10 GiB available)
+- `torch.cuda.is_bf16_supported()`: **True** — however, the T4 is a Turing-generation GPU
+  (compute capability 7.5) without native BF16 tensor cores (only Ampere/compute 8.0+ has
+  hardware BF16 matmul support). PyTorch reporting `True` here may reflect software-level
+  support rather than a genuine throughput benefit. **Decision:** do not assume BF16 is the
+  faster choice on this GPU. The Milestone 2.4 / 3.3 pilot runs must measure actual tokens/sec
+  for both BF16 and FP16 on a few steps before locking in the precision setting in
+  `configs/moe.yaml` / `configs/optimizers.yaml` (currently defaulted to `bf16`, subject to
+  change based on that measurement).
+- `pip install -e .` produced one harmless dependency-resolver warning: Colab's pre-installed
+  `cudf-cu13` (RAPIDS) wants `pyarrow<24` but `pyarrow==27.0.0` is installed. This project does
+  not use `cudf`, so it is not relevant and can be ignored.
 
-Run `scripts/inspect_environment.py` on Colab to collect most of this automatically.
+### Pythia-160M cache format — re-verified on Colab
+
+Re-ran the inspection snippet from the section below on this Colab session:
+```
+transformers version on Colab: 5.27.1
+past_key_values type: <class 'transformers.cache_utils.DynamicCache'>
+```
+**Confirms the local-machine finding exactly** — `DynamicCache`, not a legacy tuple. No changes
+needed to the KV-cache implementation plan in `PROJECT_PLAN.md` Milestone 4.
+
+### Open items
+
+- [ ] Report the Colab Resources panel CU rate/balance back, for `PROGRESS.md`'s ledger
+- [ ] Confirm the Hugging Face Hub `login()` cell completed successfully (no output was captured
+      for that cell in the saved notebook — interactive widgets often don't serialize their
+      result; needs explicit confirmation before any checkpoint-pushing training run)
 
 ## Dataset verification (done 2027-01-01, via `huggingface_hub` / `datasets` from local machine)
 

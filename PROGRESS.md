@@ -33,8 +33,8 @@ Target CU spend: ≤35 on Day 1, ≤35 on Day 2.
 | Create pyproject.toml | [x] | 2027-01-01 | transformers pinned to 5.27.1 (verified cache format) |
 | Create config YAMLs | [x] | 2027-01-01 | moe.yaml, optimizers.yaml, decoding.yaml; model sizes verified by param count |
 | Write README.md | [x] | 2027-01-01 | |
-| Record Python/PyTorch/CUDA versions | [ ] | 2027-01-01 | Done for local CPU dev env only (see docs/environment.md); Colab GPU section still TODO |
-| Check GPU type + VRAM | Not started | | Requires a live Colab GPU session |
+| Record Python/PyTorch/CUDA versions | [x] | 2027-01-01 | Colab: PyTorch 2.14.1+cu130, transformers 5.27.1 (matches pin) — see docs/environment.md |
+| Check GPU type + VRAM | [x] | 2027-01-01 | Tesla T4, 15.64 GB VRAM, CUDA 13.0, driver 580.82.07 |
 | Verify `belumind/en-vi-ja-curated-500k-triplets` | [x] | 2027-01-01 | schema + splits confirmed, see docs/environment.md |
 | Verify `browndw/human-ai-parallel-corpus` | [x] | 2027-01-01 | no native split; human-text-only decision documented |
 | Verify `hamishivi/ROCStories` | [x] | 2027-01-01 | test split = 19,633 examples |
@@ -47,9 +47,10 @@ Target CU spend: ≤35 on Day 1, ≤35 on Day 2.
 | Add CPU smoke test | [x] | 2027-01-01 | `tests/test_smoke_cpu.py`, 6/6 passing |
 | Verify training pipeline on CPU | [x] | 2027-01-01 | forward/backward pass + causal-mask test passing |
 
-**Milestone 1 Status:** Nearly complete. Remaining: push repo to GitHub remote, and the
-Colab-GPU-only items (hardware inspection, checkpointing auth) which require a live session —
-see Milestone 1.2 in `PROJECT_PLAN.md`.
+**Milestone 1 Status:** Complete except: (1) CU rate/balance from Colab Resources panel not yet
+reported — needed for the ledger below before any training run; (2) HF Hub login not yet
+explicitly confirmed successful (notebook cell ran but captured no output). Repo pushed to
+https://github.com/piyukr2/MoE-LLM-benchmarking.
 
 ---
 
