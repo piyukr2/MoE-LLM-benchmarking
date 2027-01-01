@@ -47,9 +47,9 @@ Target CU spend: ≤35 on Day 1, ≤35 on Day 2.
 | Add CPU smoke test | [x] | 2027-01-01 | `tests/test_smoke_cpu.py`, 6/6 passing |
 | Verify training pipeline on CPU | [x] | 2027-01-01 | forward/backward pass + causal-mask test passing |
 
-**Milestone 1 Status:** Complete except: (1) CU rate/balance from Colab Resources panel not yet
-reported — needed for the ledger below before any training run; (2) HF Hub login not yet
-explicitly confirmed successful (notebook cell ran but captured no output). Repo pushed to
+**Milestone 1 Status:** Complete. HF Hub login + write access confirmed via `whoami()` and a
+test repo create. CU rate/balance from Colab Resources panel still not reported — get this
+before the first full training run and log it in the Experiment Ledger above. Repo pushed to
 https://github.com/piyukr2/MoE-LLM-benchmarking.
 
 ---
@@ -58,28 +58,31 @@ https://github.com/piyukr2/MoE-LLM-benchmarking.
 
 | Task | Status | Date | Notes |
 |------|--------|------|-------|
-| Implement Router (top-k selection) | Not started | | |
-| Implement Expert (2-layer MLP) | Not started | | |
-| Implement MoELayer (token dispatch) | Not started | | |
-| Implement aux loss (top-1 Switch-style) | Not started | | |
-| Implement aux loss (top-k compatible) | Not started | | |
-| Implement shared + routed variant | Not started | | |
-| Config 1: Dense baseline | Not started | | |
-| Config 2: MoE Top-1 | Not started | | |
-| Config 3: MoE Top-2 | Not started | | |
-| Config 4: Shared + routed | Not started | | |
-| Config 5: Active-param-matched | Not started | | |
-| MoE unit tests | Not started | | |
-| Pilot run + CU estimation | Not started | | |
+| Implement Router (top-k selection) | [x] | 2027-01-01 | `src/models/moe.py::Router` |
+| Implement Expert (2-layer MLP) | [x] | 2027-01-01 | `src/models/moe.py::Expert` |
+| Implement MoELayer (token dispatch) | [x] | 2027-01-01 | Real dynamic per-expert dispatch via gather/index_add, not masking; verified by test_dispatch_only_routes_to_selected_experts |
+| Implement aux loss (top-1 Switch-style) | [x] | 2027-01-01 | Reduces to exact Switch formula at top_k=1 |
+| Implement aux loss (top-k compatible) | [x] | 2027-01-01 | Generalized f_e/P_e over T*k assignment slots |
+| Implement shared + routed variant | [x] | 2027-01-01 | Shared experts excluded from router + aux loss, verified by test |
+| Config 1: Dense baseline | [x] | 2027-01-01 | d_model=384,n_layers=6,d_ff=1536 -> 16,831,488 total params |
+| Config 2: MoE Top-1 | [x] | 2027-01-01 | d_ff_expert=384 -> 16,847,616 total params |
+| Config 3: MoE Top-2 | [x] | 2027-01-01 | d_ff_expert=384 -> 16,847,616 total params |
+| Config 4: Shared + routed | [x] | 2027-01-01 | 1 shared+3 routed, d_ff_expert=384 -> 16,845,312 total params |
+| Config 5: Active-param-matched | [x] | 2027-01-01 | d_ff_expert=768 -> 23,934,720 total, active params match dense to 0.03% |
+| MoE unit tests | [x] | 2027-01-01 | `tests/test_moe.py` (9 tests) + `tests/test_build.py` (3 tests), all passing |
+| Training loop + data packing + metrics | [x] | 2027-01-01 | `src/training/train.py`, `data_utils.py`, `src/evaluation/metrics.py`; tested end-to-end on CPU (dense + MoE variant), loss decreases correctly, tqdm progress bar shown |
+| Pilot run + CU estimation | Not started | | **Next: run on Colab GPU** |
 | Full training (5 configs) | Not started | | |
-| Expert utilization logging | Not started | | |
+| Expert utilization logging | [x] (code) / [ ] (run) | 2027-01-01 | `MoEFFN.last_assignment_counts` / `last_mean_router_probs` populated each forward; not yet wired to a per-language breakdown script |
 | Vi/Ja routing analysis | Not started | | |
 | MoE comparison table | Not started | | |
 | Training curve plots | Not started | | |
 | Expert heatmaps | Not started | | |
 | MoE profiling | Not started | | |
 
-**Milestone 2 Status:** Not started
+**Milestone 2 Status:** Core implementation + tests done locally (CPU). Not yet run on GPU.
+Next: wire up `scripts/train_moe.py` (tokenizer training on real data, per-language example
+tracking for heatmaps) and run the pilot on Colab.
 
 ---
 

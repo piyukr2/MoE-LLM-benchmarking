@@ -32,24 +32,41 @@ model:
 moe:
   num_experts: 4
   lambda_aux: 0.01      # fixed for the main comparison, not tuned
+  # Expert hidden dims below were computed (src/models/moe.py::total_matched_expert_d_ff /
+  # matched_expert_d_ff) and VERIFIED on 2027-01-01 by actually constructing each model and
+  # counting parameters (d_model=384, n_layers=6, dense_d_ff=1536, 4 experts):
+  #   dense:          total=16,831,488  active(ffn/layer)=7,089,408
+  #   moe_top1:       total=16,847,616  active(ffn/layer)=1,774,080
+  #   moe_top2:       total=16,847,616  active(ffn/layer)=3,548,160
+  #   shared_routed:  total=16,845,312  active(ffn/layer)=3,548,160
+  #   moe_matched:    total=23,934,720  active(ffn/layer)=7,091,712  <- matches dense to 0.03%
+  # Configs 1-4 total params agree to within 0.1%, as required. Config 5 trades a higher total
+  # param count for an active-param count that matches the dense baseline almost exactly, as
+  # required by the spec (total param count is NOT required to match for config 5).
   variants:
     - name: dense
       type: dense
     - name: moe_top1
       type: moe
+      num_routed_experts: 4
       top_k: 1
+      d_ff_expert: 384          # = dense_d_ff / num_experts (total-param matched)
     - name: moe_top2
       type: moe
+      num_routed_experts: 4
       top_k: 2
+      d_ff_expert: 384
     - name: shared_routed
       type: shared_moe
-      num_shared: 1
-      num_routed: 3
+      num_shared_experts: 1
+      num_routed_experts: 3
       top_k: 1          # 1 routed + 1 shared active = 2 active total
+      d_ff_expert: 384
     - name: moe_matched
       type: moe
+      num_routed_experts: 4
       top_k: 2
-      active_param_matched: true   # expert hidden dim reduced so active params ~= dense
+      d_ff_expert: 768          # = dense_d_ff / top_k (active-param matched to dense)
 
 training:
   # PLACEHOLDER — overwritten after pilot run (Milestone 2.4)
