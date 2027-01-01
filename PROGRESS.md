@@ -150,19 +150,19 @@ push URL, since the fresh runtime had neither).
 
 | Task | Status | Date | Notes |
 |------|--------|------|-------|
-| Implement AdamW (from scratch) | Not started | | |
-| Implement variance-reduced variant | Not started | | Algorithm TBD |
-| Implement memory-efficient optimizer | Not started | | Algorithm TBD |
-| Implement matrix-based optimizer | Not started | | Algorithm TBD |
-| Optimizer unit tests | Not started | | |
-| Pilot run + CU estimation | Not started | | |
+| Implement AdamW (from scratch) | [x] | 2027-01-01 | verified step-for-step against torch.optim.AdamW on identical gradients |
+| Implement variance-reduced variant | [x] | 2027-01-01 | MARS-AdamW (arXiv:2411.10438), STORM-style gradient correction, clipped to unit norm |
+| Implement memory-efficient optimizer | [x] | 2027-01-01 | Lion (arXiv:2302.06675), sign-based update, 1 state tensor vs AdamW's 2 |
+| Implement matrix-based optimizer | [x] | 2027-01-01 | Muon, Newton-Schulz-orthogonalized momentum for 2D params, AdamW fallback for 1D/embeddings |
+| Optimizer unit tests | [x] | 2027-01-01 | tests/test_optimizers.py, 16 tests, all passing |
+| Pilot run + CU estimation | Not started | | Next: run scripts/train_optimizer.py --pilot on Colab GPU |
 | Full training (4 optimizers) | Not started | | |
 | Val loss vs tokens plot | Not started | | |
 | Test BLEU vs tokens plot | Not started | | |
 | Optimizer comparison table | Not started | | |
 | Optimizer profiling | Not started | | |
 
-**Milestone 3 Status:** Not started
+**Milestone 3 Status:** Core implementation done locally on CPU. All 4 optimizers dry-run tested end to end with real (subsetted) data via scripts/train_optimizer.py. Category mapping follows "Fantastic Pretraining Optimizers and Where to Find Them" (Wen, Hall, Ma, Liang, arXiv:2509.02046), confirmed via web search: scalar-based (AdamW, variance-reduced, memory-efficient) vs matrix-based (Muon, Soap, Kron). See src/optimizers/custom_optimizers.py module docstring for exact references and implementation choices. Next: run the pilot on Colab GPU to lock a token budget.
 
 ---
 
