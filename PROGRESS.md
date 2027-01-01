@@ -19,9 +19,10 @@ Target CU spend: ≤35 on Day 1, ≤35 on Day 2.
 | Date | Phase | GPU Type | CU Before | CU After | CU Used | Wall Time | Notes |
 |------|-------|----------|-----------|----------|---------|-----------|-------|
 | 2027-01-01 | M1.2 env inspection + M2.4 pilot (5 variants, 200k tok each) | T4 | 70 | 69.5 | 0.5 | ~10 min total across both sessions | Very cheap — T4 CU rate much lower than feared. Locked moe.yaml token_budget=20M/variant, batch_size 16->64 on the strength of this. |
+| 2027-01-01 | M2.5 full MoE training (5 variants, 20M tok each) + debug sessions to fix HF Hub push/git push auth | T4 | 69.5 | 65.55 | 3.95 | ~77 min GPU (all 5 variants) + extra CPU-only sessions to push results | All 5 variants trained cleanly on first attempt; only the HF Hub checkpoint push and GitHub results push needed fixing (auth issues), no retraining needed. |
 
-**Total CU Used:** 0.5 / 70
-**CU Remaining:** 69.5
+**Total CU Used:** 4.45 / 70
+**CU Remaining:** 65.55
 
 ---
 
@@ -72,17 +73,39 @@ https://github.com/piyukr2/MoE-LLM-benchmarking.
 | MoE unit tests | [x] | 2027-01-01 | `tests/test_moe.py` (9 tests) + `tests/test_build.py` (3 tests), all passing |
 | Training loop + data packing + metrics | [x] | 2027-01-01 | `src/training/train.py`, `data_utils.py`, `src/evaluation/metrics.py`; tested end-to-end on CPU (dense + MoE variant), loss decreases correctly, tqdm progress bar shown |
 | Pilot run + CU estimation | [x] | 2027-01-01 | 200k tok/variant on T4: 8,911-11,655 tok/s, peak mem 902-1,106 MB (of 15.64 GB). Only 0.5 CU used for all of M1+M2 pilot work. Locked token_budget=20M/variant, batch_size 16->64 in configs/moe.yaml. |
-| Full training (5 configs) | Not started | | **Next: run on Colab GPU** — `notebooks/03_moe_full_training.ipynb` |
+| Full training (5 configs) | [x] | 2027-01-01 | All 5 variants, 20M tok each, T4: ~77 min total wall time. See comparison table below. |
 | Expert utilization logging | [x] (code) / [ ] (run) | 2027-01-01 | `MoEFFN.last_assignment_counts` / `last_mean_router_probs` populated each forward; not yet wired to a per-language breakdown script |
-| Vi/Ja routing analysis | Not started | | |
-| MoE comparison table | Not started | | |
-| Training curve plots | Not started | | |
-| Expert heatmaps | Not started | | |
+| Vi/Ja routing analysis | Not started | | Needs a lightweight eval-only pass over saved checkpoints with per-language tracking — not yet done |
+| MoE comparison table | [x] | 2027-01-01 | `scripts/analyze_moe_results.py` -> `results/figures/moe_comparison_table.md` |
+| Training curve plots | [x] | 2027-01-01 | `results/figures/moe_train_loss_curves.png`, `moe_val_loss_curves.png` |
+| Expert heatmaps | Not started | | Blocked on Vi/Ja routing analysis above |
 | MoE profiling | Not started | | |
 
-**Milestone 2 Status:** Core implementation + tests done locally (CPU). Not yet run on GPU.
-Next: wire up `scripts/train_moe.py` (tokenizer training on real data, per-language example
-tracking for heatmaps) and run the pilot on Colab.
+**Milestone 2 Status:** Full training complete for all 5 variants (20M tokens each). Results
+pulled from `results/raw/moe_train_log.jsonl` + `..._eval.jsonl` (pushed from Colab after
+fixing HF Hub checkpoint-push auth and GitHub push auth — see Issues & Blockers). Comparison
+table and training/val curves generated in `results/figures/`.
+
+**Key result:** `moe_matched` (active-param-matched, more total capacity) got the best final
+val loss (3.0600), `shared_routed` next best (3.0802) — both beat `dense` (3.0941). The
+same-total-params MoE configs (`moe_top1` 3.1743, `moe_top2` 3.1498) underperformed dense —
+splitting the same FFN capacity across experts hurt without adding either a shared expert or
+extra total capacity. Worth highlighting in the report's Analysis section.
+
+| Variant | Total Params | Final Train Loss | Final Val Loss | Final Val PPL | Avg tok/s | Peak Mem (MB) |
+|---|---:|---:|---:|---:|---:|---:|
+| dense | 16,831,488 | 3.2547 | 3.0941 | 22.07 | 20,882 | 2,917 |
+| moe_top1 | 16,847,616 | 3.3395 | 3.1743 | 23.91 | 25,361 | 2,863 |
+| moe_top2 | 16,847,616 | 3.3204 | 3.1498 | 23.33 | 22,512 | 3,082 |
+| shared_routed | 16,845,312 | 3.2449 | 3.0802 | 21.76 | 22,968 | 2,970 |
+| moe_matched | 23,934,720 | 3.2157 | 3.0600 | 21.33 | 19,064 | 3,330 |
+
+**Known issue (resolved operationally, not in code):** HF Hub checkpoint pushes failed with
+401 on every attempt during the full run (token/scope issue) — training was unaffected
+(try/except fallback to local checkpoints worked as designed). Local checkpoints +
+`results/raw/*.jsonl` were backed up to Drive by the notebook's backup cell, then manually
+copied into a fresh clone and pushed to GitHub (needed `git config` identity + a token-based
+push URL, since the fresh runtime had neither).
 
 ---
 
@@ -166,7 +189,8 @@ tracking for heatmaps) and run the pilot on Colab.
 
 | Date | Issue | Resolution | Status |
 |------|-------|------------|--------|
-| — | — | — | — |
+| 2027-01-01 | HF Hub checkpoint push failed with 401 "Invalid username or password" on every attempt during M2.5 full training | Not fixed in code — training's try/except fallback to local checkpoints worked as designed, no data lost. Root cause: read-only or stale token used in `login()`. Fix for next run: generate a Write-role token at huggingface.co/settings/tokens and pass it explicitly via `login(token=...)`. | [BLOCKED] (operational, not code) |
+| 2027-01-01 | `git push` of results/raw JSONL logs failed repeatedly across several attempts: wrong directory nesting, empty results/raw in fresh clones (empty dirs aren't tracked by git), no git identity configured, and a literal `<TOKEN>` placeholder run as shell redirection syntax | Resolved: `mkdir -p results/raw` before copying from Drive, `git config user.name/email` set explicitly, pushed via `https://{TOKEN}@github.com/...` with a real PAT substituted in | [x] Resolved |
 
 ---
 
