@@ -29,27 +29,46 @@ model:
   # 8.3M non-embedding) with the GPT-2 vocab. Within the 10-30M target.
 
 optimizers:
+  # Categories follow "Fantastic Pretraining Optimizers and Where to Find Them"
+  # (Wen, Hall, Ma, Liang, arXiv:2509.02046), which splits pretraining optimizers
+  # into scalar-based (AdamW, variance-reduced variants, memory-efficient variants)
+  # and matrix-based preconditioners (Muon, Soap, Kron, ...). One concrete algorithm
+  # chosen per category; see src/optimizers/custom_optimizers.py module docstring
+  # for the exact paper/reference and implementation choices for each.
   - name: adamw
     category: "adamw"
+    algorithm: "adamw"
     lr: 3.0e-4
     betas: [0.9, 0.999]
     eps: 1.0e-8
     weight_decay: 0.01
   - name: variance_reduced
     category: "variance_reduced_adamw"
-    algorithm: null        # fill in after reviewing "Fantastic Pretraining Optimizers" paper
-    lr: 3.0e-4
-    weight_decay: 0.01
+    algorithm: "mars"
+    lr: 3.0e-3
+    betas: [0.95, 0.99]
+    eps: 1.0e-8
+    weight_decay: 0.0
+    gamma: 0.025
+    betas_1d: [0.9, 0.95]
+    weight_decay_1d: 0.1
   - name: memory_efficient
     category: "memory_efficient"
-    algorithm: null        # e.g., Adafactor — fill in after paper review
-    lr: 3.0e-4
-    weight_decay: 0.01
+    algorithm: "lion"
+    lr: 1.0e-4
+    betas: [0.9, 0.99]
+    weight_decay: 0.1
   - name: matrix_based
     category: "matrix_based"
-    algorithm: null        # e.g., Shampoo/SOAP (simplified) — fill in after paper review
-    lr: 3.0e-4
-    weight_decay: 0.01
+    algorithm: "muon"
+    lr: 2.0e-2
+    momentum: 0.95
+    weight_decay: 0.0
+    ns_steps: 5
+    adamw_lr: 3.0e-4
+    adamw_betas: [0.9, 0.999]
+    adamw_eps: 1.0e-8
+    adamw_weight_decay: 0.01
 
 training:
   # PLACEHOLDER — overwritten after pilot run (Milestone 3.3)
