@@ -71,14 +71,23 @@ optimizers:
     adamw_weight_decay: 0.01
 
 training:
-  # PLACEHOLDER — overwritten after pilot run (Milestone 3.3)
-  token_budget: null
-  batch_size: 16
+  # LOCKED 2027-01-01 after the Milestone 3.4 pilot run (200k tokens/optimizer on a Colab T4):
+  #   aggregate tok/s in the pilot print (~2,100-2,200) is misleading — it includes 5 full
+  #   validation passes packed into only 97 training steps (eval_interval_tokens defaults to
+  #   token_budget // 5 in pilot mode). The actual per-step training throughput (each run's
+  #   final tqdm tok_s) was 9,863-11,606 tok/s, in line with Milestone 2's dense baseline.
+  #   Peak memory was 1,869-2,090 MB out of 15.64 GB available (batch_size=16) -> huge
+  #   headroom, so batch_size raised to 64, same as Milestone 2's moe.yaml.
+  #   Estimated full-run wall time: 20M tokens / ~10,800 tok/s (conservative, batch_size=16
+  #   pilot rate) = ~31 min/optimizer x 4 = ~2.1h, well inside the remaining CU budget
+  #   (~6.3 CU estimated vs. 65.55 CU remaining).
+  token_budget: 20000000
+  batch_size: 64        # raised from pilot's 16 — pilot peak mem was <2.1GB of 15.64GB available
   grad_accum_steps: 1
   warmup_steps: 100
   precision: "bf16"
-  eval_interval_tokens: null
-  checkpoint_interval_steps: 200
+  eval_interval_tokens: 4000000   # 5 eval points across the run, same cadence as Milestone 2
+  checkpoint_interval_steps: 300  # ~8 checkpoints/optimizer at this token_budget/batch_size
   log_path: "results/raw/optimizer_train_log.jsonl"
 
 checkpointing:

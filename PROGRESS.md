@@ -20,9 +20,10 @@ Target CU spend: ≤35 on Day 1, ≤35 on Day 2.
 |------|-------|----------|-----------|----------|---------|-----------|-------|
 | 2027-01-01 | M1.2 env inspection + M2.4 pilot (5 variants, 200k tok each) | T4 | 70 | 69.5 | 0.5 | ~10 min total across both sessions | Very cheap — T4 CU rate much lower than feared. Locked moe.yaml token_budget=20M/variant, batch_size 16->64 on the strength of this. |
 | 2027-01-01 | M2.5 full MoE training (5 variants, 20M tok each) + debug sessions to fix HF Hub push/git push auth | T4 | 69.5 | 65.55 | 3.95 | ~77 min GPU (all 5 variants) + extra CPU-only sessions to push results | All 5 variants trained cleanly on first attempt; only the HF Hub checkpoint push and GitHub results push needed fixing (auth issues), no retraining needed. |
+| 2027-01-01 | M3.4 optimizer pilot (4 optimizers, 200k tok each) | T4 | 65.55 | ~65.4 | ~0.15 | ~6.3 min GPU (4 x ~95s) | All 4 optimizers (AdamW, MARS, Lion, Muon) trained stably, no errors. Aggregate tok/s in the print was misleading (dragged down by eval overhead at this tiny scale); real per-step throughput 9,863-11,606 tok/s matched Milestone 2's dense baseline. Locked token_budget=20M/optimizer, batch_size 16->64 in configs/optimizers.yaml. |
 
-**Total CU Used:** 4.45 / 70
-**CU Remaining:** 65.55
+**Total CU Used:** ~4.6 / 70
+**CU Remaining:** ~65.4
 
 ---
 
@@ -155,14 +156,14 @@ push URL, since the fresh runtime had neither).
 | Implement memory-efficient optimizer | [x] | 2027-01-01 | Lion (arXiv:2302.06675), sign-based update, 1 state tensor vs AdamW's 2 |
 | Implement matrix-based optimizer | [x] | 2027-01-01 | Muon, Newton-Schulz-orthogonalized momentum for 2D params, AdamW fallback for 1D/embeddings |
 | Optimizer unit tests | [x] | 2027-01-01 | tests/test_optimizers.py, 16 tests, all passing |
-| Pilot run + CU estimation | Not started | | Next: run scripts/train_optimizer.py --pilot on Colab GPU |
+| Pilot run + CU estimation | [x] | 2027-01-01 | 200k tok/optimizer on T4: real per-step tok/s 9,863-11,606 (aggregate print was lower due to eval overhead at this scale), peak mem 1,869-2,090 MB (of 15.64 GB). ~0.15 CU used. Locked token_budget=20M/optimizer, batch_size 16->64 in configs/optimizers.yaml. |
 | Full training (4 optimizers) | Not started | | |
 | Val loss vs tokens plot | Not started | | |
 | Test BLEU vs tokens plot | Not started | | |
 | Optimizer comparison table | Not started | | |
 | Optimizer profiling | Not started | | |
 
-**Milestone 3 Status:** Core implementation done locally on CPU. All 4 optimizers dry-run tested end to end with real (subsetted) data via scripts/train_optimizer.py. Category mapping follows "Fantastic Pretraining Optimizers and Where to Find Them" (Wen, Hall, Ma, Liang, arXiv:2509.02046), confirmed via web search: scalar-based (AdamW, variance-reduced, memory-efficient) vs matrix-based (Muon, Soap, Kron). See src/optimizers/custom_optimizers.py module docstring for exact references and implementation choices. Next: run the pilot on Colab GPU to lock a token budget.
+**Milestone 3 Status:** Core implementation done locally on CPU. All 4 optimizers dry-run tested end to end with real (subsetted) data via scripts/train_optimizer.py. Category mapping follows "Fantastic Pretraining Optimizers and Where to Find Them" (Wen, Hall, Ma, Liang, arXiv:2509.02046), confirmed via web search: scalar-based (AdamW, variance-reduced, memory-efficient) vs matrix-based (Muon, Soap, Kron). See src/optimizers/custom_optimizers.py module docstring for exact references and implementation choices. Pilot run on Colab T4 (notebooks/03_optimizer_pilot.ipynb) confirmed all 4 train stably; token_budget locked at 20M tokens/optimizer, batch_size raised to 64. At 200k tokens, Muon (matrix_based) had the lowest val_loss (6.93 vs. 7.26-7.52 for the others) — not conclusive this early, worth watching in the full run. Next: run the full 4-optimizer training (scripts/train_optimizer.py, no --pilot).
 
 ---
 
