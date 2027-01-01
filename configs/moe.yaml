@@ -1,0 +1,75 @@
+# Task 1: Mixture of Experts experiment config
+# Values here are INITIAL placeholders. They MUST be revised after the
+# pilot run (Milestone 2.4) based on measured throughput/memory and the
+# locked token budget. Do not change code to hard-code these numbers —
+# always read from this file.
+
+seed: 42
+
+data:
+  dataset_name: "belumind/en-vi-ja-curated-500k-triplets"
+  dataset_revision: "849990daee76e0f9e2eb9965e30e34bc1909a93d"   # verified 2027-01-01
+  max_seq_len: 128
+  # Filtering documented after inspecting actual schema in Milestone 1.2
+  min_chars: 1
+  max_chars: 512
+
+tokenizer:
+  type: "sentencepiece_bpe"
+  vocab_size: 16000
+  save_path: "tokenizer/moe_tokenizer"   # copied to Google Drive after training
+
+model:
+  d_model: 384
+  n_layers: 6
+  n_heads: 6
+  d_ff: 1536          # dense FFN hidden dim; MoE expert hidden dims derived to match params
+  max_seq_len: 128
+  dropout: 0.0
+  # Verified 2027-01-01 (local CPU check): dense baseline with vocab_size=16000 ->
+  # ~16.8M total params (6.2M embedding, 10.6M non-embedding). Within the 10-30M target.
+
+moe:
+  num_experts: 4
+  lambda_aux: 0.01      # fixed for the main comparison, not tuned
+  variants:
+    - name: dense
+      type: dense
+    - name: moe_top1
+      type: moe
+      top_k: 1
+    - name: moe_top2
+      type: moe
+      top_k: 2
+    - name: shared_routed
+      type: shared_moe
+      num_shared: 1
+      num_routed: 3
+      top_k: 1          # 1 routed + 1 shared active = 2 active total
+    - name: moe_matched
+      type: moe
+      top_k: 2
+      active_param_matched: true   # expert hidden dim reduced so active params ~= dense
+
+training:
+  # PLACEHOLDER — overwritten after pilot run (Milestone 2.4)
+  token_budget: null
+  batch_size: 16
+  grad_accum_steps: 1
+  lr: 3.0e-4
+  warmup_steps: 100
+  weight_decay: 0.01
+  precision: "bf16"     # fallback to fp16 if unsupported; fp32 for debugging
+  eval_interval_tokens: null   # set equal to token_budget / N_eval_points
+  checkpoint_interval_steps: 200
+  log_path: "results/raw/moe_train_log.jsonl"
+
+checkpointing:
+  backend: "huggingface_hub"       # primary checkpoint store; requires HF_TOKEN / hf login
+  hub_repo_prefix: null            # e.g. "<username>/moe"; each variant gets "<prefix>-<variant_name>"
+  local_backup_dir: "checkpoints/moe"   # local fallback, copied to Drive at session end
+  push_every_checkpoint: true      # push on every checkpoint_interval_steps, not just at the end
+
+eval:
+  batch_size: 16
+  bleu_tool: "sacrebleu"

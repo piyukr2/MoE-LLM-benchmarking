@@ -1,0 +1,73 @@
+# Task 2: Optimizer comparison experiment config
+# Values here are INITIAL placeholders, revised after the pilot run
+# (Milestone 3.3). Same model/init/data-order/token-budget for all 4.
+
+seed: 42
+
+data:
+  dataset_name: "browndw/human-ai-parallel-corpus"
+  dataset_revision: "b514ff64988d9e322fd81c5d70d69a38e78491f5"   # verified 2027-01-01
+  # Only human-authored files are used (see docs/environment.md); no native train/val/test split,
+  # so src/data/datasets.py builds a 90/5/5 split by base document id, seed 42.
+  max_seq_len: 128
+
+tokenizer:
+  type: "gpt2"   # use GPT-2 tokenizer unless inspection shows a reason not to
+  save_path: "tokenizer/optimizer_tokenizer"
+
+model:
+  # Same non-FFN architecture style as the MoE dense baseline; d_ff reduced vs. moe.yaml
+  # because the GPT-2 tokenizer's larger vocab (50257 vs 16000) already adds ~13M
+  # embedding params, and we want to stay safely under the 30M total-param ceiling.
+  d_model: 384
+  n_layers: 6
+  n_heads: 6
+  d_ff: 1024
+  max_seq_len: 128
+  dropout: 0.0
+  # Verified 2027-01-01 (local CPU check): ~27.6M total params (19.3M embedding,
+  # 8.3M non-embedding) with the GPT-2 vocab. Within the 10-30M target.
+
+optimizers:
+  - name: adamw
+    category: "adamw"
+    lr: 3.0e-4
+    betas: [0.9, 0.999]
+    eps: 1.0e-8
+    weight_decay: 0.01
+  - name: variance_reduced
+    category: "variance_reduced_adamw"
+    algorithm: null        # fill in after reviewing "Fantastic Pretraining Optimizers" paper
+    lr: 3.0e-4
+    weight_decay: 0.01
+  - name: memory_efficient
+    category: "memory_efficient"
+    algorithm: null        # e.g., Adafactor — fill in after paper review
+    lr: 3.0e-4
+    weight_decay: 0.01
+  - name: matrix_based
+    category: "matrix_based"
+    algorithm: null        # e.g., Shampoo/SOAP (simplified) — fill in after paper review
+    lr: 3.0e-4
+    weight_decay: 0.01
+
+training:
+  # PLACEHOLDER — overwritten after pilot run (Milestone 3.3)
+  token_budget: null
+  batch_size: 16
+  grad_accum_steps: 1
+  warmup_steps: 100
+  precision: "bf16"
+  eval_interval_tokens: null
+  checkpoint_interval_steps: 200
+  log_path: "results/raw/optimizer_train_log.jsonl"
+
+checkpointing:
+  backend: "huggingface_hub"
+  hub_repo_prefix: null            # e.g. "<username>/optimizer"; each optimizer gets "<prefix>-<name>"
+  local_backup_dir: "checkpoints/optimizers"
+  push_every_checkpoint: true
+
+eval:
+  batch_size: 16
+  bleu_tool: "sacrebleu"

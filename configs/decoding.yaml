@@ -1,0 +1,36 @@
+# Task 3: Decoding strategies + KV-cache experiment config
+
+seed: 42
+
+model:
+  checkpoint: "EleutherAI/pythia-160m"
+  revision: main   # re-verify exact commit sha on Colab; GPTNeoXForCausalLM, see docs/environment.md
+
+data:
+  dataset_name: "hamishivi/ROCStories"
+  dataset_revision: "cd2b3893a6ee30afada293d5a8f877c3023530e1"   # verified 2027-01-01
+  split: "test"   # 19,633 examples — exceeds the spec's 1,000-example minimum
+  min_eval_examples: 1000
+  # Number of prompt tokens fed before generation; rest of story is the continuation
+  prompt_sentences: 2
+
+generation:
+  max_new_tokens: 64
+  greedy: {}
+  top_k:
+    k: 50
+  top_p:
+    p: 0.95
+  beam_search:
+    widths: [1, 2, 4]
+  eos_handling: "stop_on_eos_token"
+  seed: 42   # fixed seed for sampling methods
+
+kv_cache:
+  enabled_for: ["greedy"]   # extend to ["greedy", "top_k", "top_p"] only if time remains
+  benchmark_prompt_lengths: [16, 64]   # at least 2 lengths to show cache reuse effect
+  benchmark_subset_size: 50            # small representative subset, not the full 1000+ eval
+
+profiling:
+  log_path: "results/raw/decoding_eval_log.jsonl"
+  cache_benchmark_log_path: "results/raw/kv_cache_benchmark_log.jsonl"

@@ -1,0 +1,35 @@
+[project]
+name = "llm-training-inference-benchmarks"
+version = "0.1.0"
+description = "Implementation and benchmarking of MoE, optimizers, and decoding strategies for decoder-only Transformers"
+requires-python = ">=3.10"
+dependencies = [
+    "torch>=2.2",
+    # Pinned to the version verified against EleutherAI/pythia-160m's cache
+    # interface (DynamicCache, not legacy tuple past_key_values) during
+    # environment inspection on 2027-01-01. Re-verify if Colab installs a
+    # different version and update docs/environment.md accordingly.
+    "transformers==5.27.1",
+    "datasets>=2.19",
+    "sentencepiece>=0.2.0",
+    "sacrebleu>=2.4",
+    "pyyaml>=6.0",
+    "matplotlib>=3.8",
+    "pandas>=2.2",
+    "numpy>=1.26",
+    "tqdm>=4.66",
+    "huggingface_hub>=0.23",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["src*"]

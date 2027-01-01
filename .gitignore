@@ -1,0 +1,43 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+*.egg-info/
+build/
+dist/
+
+# Data / large artifacts (kept on Google Drive instead)
+data/raw/
+data/cache/
+checkpoints/
+*.pt
+*.pth
+*.bin
+*.safetensors
+tokenizer_model/
+*.model
+*.vocab
+profiler_traces/
+wandb/
+
+# Notebooks checkpoints
+.ipynb_checkpoints/
+
+# Jupyter/Colab
+*.ipynb_checkpoints
+
+# OS
+.DS_Store
+
+# Editors
+.vscode/
+.idea/
+
+# Env
+.env
+
+# Results: keep small CSV/JSONL + figures, exclude large raw dumps
+results/raw/*.pt
+results/figures/*.png.bak
