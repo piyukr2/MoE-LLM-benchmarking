@@ -18,10 +18,10 @@ Target CU spend: ≤35 on Day 1, ≤35 on Day 2.
 
 | Date | Phase | GPU Type | CU Before | CU After | CU Used | Wall Time | Notes |
 |------|-------|----------|-----------|----------|---------|-----------|-------|
-| — | — | — | — | — | — | — | No experiments run yet |
+| 2027-01-01 | M1.2 env inspection + M2.4 pilot (5 variants, 200k tok each) | T4 | 70 | 69.5 | 0.5 | ~10 min total across both sessions | Very cheap — T4 CU rate much lower than feared. Locked moe.yaml token_budget=20M/variant, batch_size 16->64 on the strength of this. |
 
-**Total CU Used:** 0 / 70
-**CU Remaining:** 70
+**Total CU Used:** 0.5 / 70
+**CU Remaining:** 69.5
 
 ---
 
@@ -71,8 +71,8 @@ https://github.com/piyukr2/MoE-LLM-benchmarking.
 | Config 5: Active-param-matched | [x] | 2027-01-01 | d_ff_expert=768 -> 23,934,720 total, active params match dense to 0.03% |
 | MoE unit tests | [x] | 2027-01-01 | `tests/test_moe.py` (9 tests) + `tests/test_build.py` (3 tests), all passing |
 | Training loop + data packing + metrics | [x] | 2027-01-01 | `src/training/train.py`, `data_utils.py`, `src/evaluation/metrics.py`; tested end-to-end on CPU (dense + MoE variant), loss decreases correctly, tqdm progress bar shown |
-| Pilot run + CU estimation | Not started | | **Next: run on Colab GPU** |
-| Full training (5 configs) | Not started | | |
+| Pilot run + CU estimation | [x] | 2027-01-01 | 200k tok/variant on T4: 8,911-11,655 tok/s, peak mem 902-1,106 MB (of 15.64 GB). Only 0.5 CU used for all of M1+M2 pilot work. Locked token_budget=20M/variant, batch_size 16->64 in configs/moe.yaml. |
+| Full training (5 configs) | Not started | | **Next: run on Colab GPU** — `notebooks/03_moe_full_training.ipynb` |
 | Expert utilization logging | [x] (code) / [ ] (run) | 2027-01-01 | `MoEFFN.last_assignment_counts` / `last_mean_router_probs` populated each forward; not yet wired to a per-language breakdown script |
 | Vi/Ja routing analysis | Not started | | |
 | MoE comparison table | Not started | | |
