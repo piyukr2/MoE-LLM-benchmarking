@@ -74,17 +74,14 @@ https://github.com/piyukr2/MoE-LLM-benchmarking.
 | Training loop + data packing + metrics | [x] | 2027-01-01 | `src/training/train.py`, `data_utils.py`, `src/evaluation/metrics.py`; tested end-to-end on CPU (dense + MoE variant), loss decreases correctly, tqdm progress bar shown |
 | Pilot run + CU estimation | [x] | 2027-01-01 | 200k tok/variant on T4: 8,911-11,655 tok/s, peak mem 902-1,106 MB (of 15.64 GB). Only 0.5 CU used for all of M1+M2 pilot work. Locked token_budget=20M/variant, batch_size 16->64 in configs/moe.yaml. |
 | Full training (5 configs) | [x] | 2027-01-01 | All 5 variants, 20M tok each, T4: ~77 min total wall time. See comparison table below. |
-| Expert utilization logging | [x] (code) / [ ] (run) | 2027-01-01 | `MoEFFN.last_assignment_counts` / `last_mean_router_probs` populated each forward; not yet wired to a per-language breakdown script |
-| Vi/Ja routing analysis | Not started | | Needs a lightweight eval-only pass over saved checkpoints with per-language tracking — not yet done |
+| Expert utilization logging | [x] (code) / [x] (run) | 2027-01-01 | `MoEFFN.last_assignment_counts` populated each forward; wired to per-language breakdown via `scripts/analyze_expert_routing.py` |
+| Vi/Ja routing analysis | [x] | 2027-01-01 | `scripts/analyze_expert_routing.py`, run on Colab T4 against the trained checkpoints. See routing analysis below. |
 | MoE comparison table | [x] | 2027-01-01 | `scripts/analyze_moe_results.py` -> `results/figures/moe_comparison_table.md` |
 | Training curve plots | [x] | 2027-01-01 | `results/figures/moe_train_loss_curves.png`, `moe_val_loss_curves.png` |
-| Expert heatmaps | Not started | | Blocked on Vi/Ja routing analysis above |
-| MoE profiling | Not started | | |
+| Expert heatmaps | [x] | 2027-01-01 | `results/figures/expert_heatmap_<variant>.png` (layer x expert, Vi vs Ja side by side), for all 4 routed variants |
+| MoE profiling | [x] | 2027-01-01 | `scripts/profile_moe.py`, run on Colab T4. See profiling results below. |
 
-**Milestone 2 Status:** Full training complete for all 5 variants (20M tokens each). Results
-pulled from `results/raw/moe_train_log.jsonl` + `..._eval.jsonl` (pushed from Colab after
-fixing HF Hub checkpoint-push auth and GitHub push auth — see Issues & Blockers). Comparison
-table and training/val curves generated in `results/figures/`.
+**Milestone 2 Status:** Complete. Full training (5 variants, 20M tokens each), comparison table plus training/val curves, Vi/Ja per-language routing analysis plus expert heatmaps, and MoE profiling are all done. Only remaining item for Milestone 2 is folding these findings into the final report (Milestone 5).
 
 **Key result:** `moe_matched` (active-param-matched, more total capacity) got the best final
 val loss (3.0600), `shared_routed` next best (3.0802) — both beat `dense` (3.0941). The
@@ -99,6 +96,46 @@ extra total capacity. Worth highlighting in the report's Analysis section.
 | moe_top2 | 16,847,616 | 3.3204 | 3.1498 | 23.33 | 22,512 | 3,082 |
 | shared_routed | 16,845,312 | 3.2449 | 3.0802 | 21.76 | 22,968 | 2,970 |
 | moe_matched | 23,934,720 | 3.2157 | 3.0600 | 21.33 | 19,064 | 3,330 |
+
+**Vi/Ja routing analysis (Milestone 2.6):** ran each routed variant's trained checkpoint on
+2000 Vietnamese-only and 2000 Japanese-only validation examples separately, recording each
+MoE layer's per-expert assignment fractions. Quantified language specialization as the total
+variation distance (TVD) between the Vi and Ja expert-assignment distributions, averaged
+across the 6 layers (0 = identical routing for both languages, 1 = fully disjoint):
+
+| Variant | Avg per-layer TVD (Vi vs Ja) |
+|---|---:|
+| moe_top1 | 0.244 |
+| moe_top2 | 0.170 |
+| shared_routed | 0.299 |
+| moe_matched | 0.152 |
+
+`shared_routed` shows the strongest language-based specialization (fewer routed experts — 3,
+since 1 is always-active/shared — seems to push the router toward sharper per-language splits),
+while `moe_matched` (top_k=2, 4 routed experts, most capacity) shows the weakest — more
+capacity reduces the pressure to specialize by language. Full per-layer/per-expert fractions:
+`results/figures/expert_routing_by_language.json`; heatmaps: `results/figures/expert_heatmap_<variant>.png`;
+specialization bar chart: `results/figures/routing_specialization_by_variant.png`.
+
+**MoE profiling (Milestone 2.7):** forward-only and forward+backward timing on fresh (untrained)
+weights, T4 GPU, batch_size=64, seq_len=128, 20 timed steps after 5 warmup steps:
+
+| Variant | Fwd-only (ms) | Fwd+Bwd (ms) | Fwd+Bwd tok/s | Fwd+Bwd peak mem (MB) | vs dense |
+|---|---:|---:|---:|---:|---:|
+| dense | 72.2 | 242.1 | 33,842 | 3,889 | — |
+| moe_top1 | 58.4 | 202.4 | 40,468 | 3,683 | -16.4% |
+| moe_top2 | 69.4 | 229.4 | 35,715 | 4,050 | -5.2% |
+| shared_routed | 66.7 | 224.5 | 36,494 | 3,830 | -7.3% |
+| moe_matched | 85.7 | 278.8 | 29,382 | 4,435 | +15.2% |
+
+At this small scale, the thin MoE configs (top1/top2/shared_routed — same total params as
+dense, smaller per-expert `d_ff`) are actually *faster* than dense despite the router/dispatch
+overhead, because each expert's matmuls are smaller even though extra gather/scatter work is
+added — the smaller-matmul savings win out on a GPU this lightly loaded. `moe_matched` (larger
+total capacity, d_ff_expert=768) is slower than dense as expected, since its active compute
+per token is already matched to dense but it carries the routing overhead on top. This is a
+useful counter-example to "MoE is only a training-time speedup" — on a small model/short
+sequence regime, well-proportioned sparse configs can also have a modest inference-time edge.
 
 **Known issue (resolved operationally, not in code):** HF Hub checkpoint pushes failed with
 401 on every attempt during the full run (token/scope issue) — training was unaffected
