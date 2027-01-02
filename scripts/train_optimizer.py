@@ -19,6 +19,7 @@ import yaml
 
 from src.data.datasets import load_optimizer_lm_dataset
 from src.data.tokenizer import load_gpt2_tokenizer
+from src.evaluation.metrics import make_continuation_bleu_fn
 from src.models.transformer import DecoderOnlyTransformer, dense_ffn_factory
 from src.optimizers.build import build_optimizer_for_config
 from src.training.checkpointing import hub_repo_id_for
@@ -51,6 +52,11 @@ def main():
         "--train-subset", type=int, default=None,
         help="Limit train examples used for packing (for fast local dry-runs; omit for real runs)",
     )
+    parser.add_argument("--test-subset", type=int, default=500, help="Test examples used for packing (speed)")
+    parser.add_argument(
+        "--no-bleu", action="store_true",
+        help="Skip the continuation-BLEU eval (useful for fast local dry-runs)",
+    )
     args = parser.parse_args()
 
     cfg = yaml.safe_load(open(args.config))
@@ -76,6 +82,13 @@ def main():
     val_texts = ds["validation"]["text"][: args.val_subset]
     val_blocks = tokenize_and_pack(val_texts, tokenize_fn, seq_len)
     print(f"train_blocks={tuple(train_blocks.shape)} val_blocks={tuple(val_blocks.shape)}")
+
+    bleu_eval_fn = None
+    if not args.no_bleu:
+        test_texts = ds["test"]["text"][: args.test_subset]
+        test_blocks = tokenize_and_pack(test_texts, tokenize_fn, seq_len)
+        print(f"test_blocks={tuple(test_blocks.shape)} (for continuation-BLEU eval)")
+        bleu_eval_fn = make_continuation_bleu_fn(test_blocks, tokenizer, args.device)
 
     token_budget = args.pilot_tokens if args.pilot else cfg["training"]["token_budget"]
     if token_budget is None:
@@ -125,6 +138,7 @@ def main():
             grad_accum_steps=cfg["training"]["grad_accum_steps"],
             hub_repo_id=hub_repo_id,
             local_checkpoint_dir=None if args.pilot else cfg["checkpointing"]["local_backup_dir"],
+            bleu_eval_fn=bleu_eval_fn,
             seed=cfg["seed"],
         )
         summary["total_params"] = param_counts["total"]
@@ -133,10 +147,11 @@ def main():
 
     print("\n=== Summary across optimizers ===")
     for r in results:
+        bleu_str = f"{r['final_test_bleu']:.2f}" if r.get("final_test_bleu") is not None else "n/a"
         print(
             f"{r['run_name']:<18} tokens/s={r['tokens_per_second']:.0f}  "
             f"peak_mem_mb={r['peak_memory_mb']:.0f}  elapsed_s={r['elapsed_seconds']:.1f}  "
-            f"final_val_loss={r['final_val_loss']:.4f}  total_params={r['total_params']:,}"
+            f"final_val_loss={r['final_val_loss']:.4f}  final_test_bleu={bleu_str}  total_params={r['total_params']:,}"
         )
 
     if args.pilot:

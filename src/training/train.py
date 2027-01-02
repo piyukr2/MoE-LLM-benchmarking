@@ -90,6 +90,7 @@ def train_model(
 
     pbar = tqdm(total=total_steps, desc=run_name, unit="step")
     final_val_metrics = {"loss": None, "perplexity": None}
+    final_test_bleu = None
 
     while step < total_steps:
         step_start = time.time()
@@ -149,7 +150,8 @@ def train_model(
                 "val_perplexity": val_metrics["perplexity"],
             }
             if bleu_eval_fn is not None:
-                eval_row["test_bleu"] = bleu_eval_fn(model)
+                final_test_bleu = bleu_eval_fn(model)
+                eval_row["test_bleu"] = final_test_bleu
             append_jsonl(log_path.replace(".jsonl", "_eval.jsonl"), eval_row)
             next_eval_at += eval_interval_tokens
 
@@ -173,4 +175,5 @@ def train_model(
         "tokens_per_second": tokens_seen / elapsed,
         "final_val_loss": final_val_metrics["loss"],
         "final_val_perplexity": final_val_metrics["perplexity"],
+        "final_test_bleu": final_test_bleu,
     }

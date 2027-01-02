@@ -39,3 +39,57 @@ def compute_bleu(hypotheses: list[str], references: list[str]) -> float:
 
     bleu = sacrebleu.corpus_bleu(hypotheses, [references])
     return bleu.score
+
+
+@torch.no_grad()
+def _generate_greedy(model, prompt_ids: torch.Tensor, max_new_tokens: int) -> torch.Tensor:
+    """Minimal no-cache greedy decoding loop, used only for the continuation-BLEU
+    eval below. Milestone 4 implements the project's actual decoding strategies
+    (greedy/top-k/top-p/beam, with a KV-cache) in src/decoding/ — this helper
+    predates that and is deliberately kept separate and simple."""
+    model.eval()
+    generated = prompt_ids
+    for _ in range(max_new_tokens):
+        logits, _ = model(generated)
+        next_token = logits[:, -1, :].argmax(dim=-1, keepdim=True)
+        generated = torch.cat([generated, next_token], dim=1)
+    model.train()
+    return generated
+
+
+def make_continuation_bleu_fn(
+    test_blocks: torch.Tensor,
+    tokenizer,
+    device: str,
+    prompt_len: int = 64,
+    max_new_tokens: int = 64,
+    n_examples: int = 50,
+):
+    """Build a `bleu_eval_fn(model) -> float` closure for train_model.
+
+    The optimizer task's corpus (browndw/human-ai-parallel-corpus) is plain
+    English text, not a translation dataset, so there is no natural source/target
+    pair for BLEU. Per the spec ("Test BLEU versus tokens seen, where the
+    task/evaluation setup supports it"), we use a standard proxy for this kind of
+    task: split each held-out test block into a prompt and a reference
+    continuation, greedily generate a continuation of the same length from the
+    prompt alone, and score it against the reference with corpus BLEU. This is a
+    rough measure of next-token-prediction quality, not translation quality;
+    packed blocks may also cross document boundaries (same caveat as training).
+    """
+    block_len = test_blocks.shape[1]
+    prompt_len = min(prompt_len, block_len - 1)
+    max_new_tokens = min(max_new_tokens, block_len - prompt_len)
+    n_examples = min(n_examples, test_blocks.shape[0])
+    subset = test_blocks[:n_examples]
+    prompts = subset[:, :prompt_len].to(device)
+    reference_ids = subset[:, prompt_len : prompt_len + max_new_tokens]
+    references = [tokenizer.decode(ids.tolist(), skip_special_tokens=True) for ids in reference_ids]
+
+    def bleu_eval_fn(model) -> float:
+        generated = _generate_greedy(model, prompts, max_new_tokens)
+        hyp_ids = generated[:, prompt_len:]
+        hypotheses = [tokenizer.decode(ids.tolist(), skip_special_tokens=True) for ids in hyp_ids.cpu()]
+        return compute_bleu(hypotheses, references)
+
+    return bleu_eval_fn
