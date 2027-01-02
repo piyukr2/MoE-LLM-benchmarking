@@ -21,9 +21,10 @@ Target CU spend: ≤35 on Day 1, ≤35 on Day 2.
 | 2027-01-01 | M1.2 env inspection + M2.4 pilot (5 variants, 200k tok each) | T4 | 70 | 69.5 | 0.5 | ~10 min total across both sessions | Very cheap — T4 CU rate much lower than feared. Locked moe.yaml token_budget=20M/variant, batch_size 16->64 on the strength of this. |
 | 2027-01-01 | M2.5 full MoE training (5 variants, 20M tok each) + debug sessions to fix HF Hub push/git push auth | T4 | 69.5 | 65.55 | 3.95 | ~77 min GPU (all 5 variants) + extra CPU-only sessions to push results | All 5 variants trained cleanly on first attempt; only the HF Hub checkpoint push and GitHub results push needed fixing (auth issues), no retraining needed. |
 | 2027-01-01 | M3.4 optimizer pilot (4 optimizers, 200k tok each) | T4 | 65.55 | ~65.4 | ~0.15 | ~6.3 min GPU (4 x ~95s) | All 4 optimizers (AdamW, MARS, Lion, Muon) trained stably, no errors. Aggregate tok/s in the print was misleading (dragged down by eval overhead at this tiny scale); real per-step throughput 9,863-11,606 tok/s matched Milestone 2's dense baseline. Locked token_budget=20M/optimizer, batch_size 16->64 in configs/optimizers.yaml. |
+| 2027-01-02 | M3.5 full optimizer training (4 optimizers, 20M tok each) | T4 | ~65.4 | ~58.9 (estimated — confirm against Resources panel) | ~6.5 (estimated) | ~129 min GPU (4 x ~32-34 min) + a ~10s aborted first attempt | All 4 completed cleanly on the second attempt (first was manually interrupted after 11 steps, no wasted GPU time). HF Hub checkpoint push hit the same 401 auth issue as Milestone 2 — training unaffected, checkpoints saved locally + backed up to Drive. |
 
-**Total CU Used:** ~4.6 / 70
-**CU Remaining:** ~65.4
+**Total CU Used:** ~11.1 / 70 (estimated; please confirm against the Colab Resources panel)
+**CU Remaining:** ~58.9 (estimated)
 
 ---
 
@@ -157,13 +158,17 @@ push URL, since the fresh runtime had neither).
 | Implement matrix-based optimizer | [x] | 2027-01-01 | Muon, Newton-Schulz-orthogonalized momentum for 2D params, AdamW fallback for 1D/embeddings |
 | Optimizer unit tests | [x] | 2027-01-01 | tests/test_optimizers.py, 16 tests, all passing |
 | Pilot run + CU estimation | [x] | 2027-01-01 | 200k tok/optimizer on T4: real per-step tok/s 9,863-11,606 (aggregate print was lower due to eval overhead at this scale), peak mem 1,869-2,090 MB (of 15.64 GB). ~0.15 CU used. Locked token_budget=20M/optimizer, batch_size 16->64 in configs/optimizers.yaml. |
-| Full training (4 optimizers) | Not started | | |
-| Val loss vs tokens plot | Not started | | |
-| Test BLEU vs tokens plot | Not started | | |
-| Optimizer comparison table | Not started | | |
+| Full training (4 optimizers) | [x] | 2027-01-02 | 20M tokens/optimizer on T4, ~33 min each (~2.1h total). First attempt was interrupted (KeyboardInterrupt) after 11 steps; re-run completed cleanly. |
+| Val loss vs tokens plot | [x] | 2027-01-02 | results/figures/optimizer_val_loss_curves.png |
+| Test BLEU vs tokens plot | Not started | | bleu_eval_fn is not wired into scripts/train_optimizer.py (train_model supports it but no caller passes it) — needs a generation+sacrebleu eval step before this can be produced |
+| Optimizer comparison table | [x] | 2027-01-02 | results/figures/optimizer_comparison_table.md, built by scripts/analyze_optimizer_results.py |
 | Optimizer profiling | Not started | | |
 
-**Milestone 3 Status:** Core implementation done locally on CPU. All 4 optimizers dry-run tested end to end with real (subsetted) data via scripts/train_optimizer.py. Category mapping follows "Fantastic Pretraining Optimizers and Where to Find Them" (Wen, Hall, Ma, Liang, arXiv:2509.02046), confirmed via web search: scalar-based (AdamW, variance-reduced, memory-efficient) vs matrix-based (Muon, Soap, Kron). See src/optimizers/custom_optimizers.py module docstring for exact references and implementation choices. Pilot run on Colab T4 (notebooks/03_optimizer_pilot.ipynb) confirmed all 4 train stably; token_budget locked at 20M tokens/optimizer, batch_size raised to 64. At 200k tokens, Muon (matrix_based) had the lowest val_loss (6.93 vs. 7.26-7.52 for the others) — not conclusive this early, worth watching in the full run. Next: run the full 4-optimizer training (scripts/train_optimizer.py, no --pilot).
+**Milestone 3 Status:** Core implementation done locally on CPU. All 4 optimizers dry-run tested end to end with real (subsetted) data via scripts/train_optimizer.py. Category mapping follows "Fantastic Pretraining Optimizers and Where to Find Them" (Wen, Hall, Ma, Liang, arXiv:2509.02046), confirmed via web search: scalar-based (AdamW, variance-reduced, memory-efficient) vs matrix-based (Muon, Soap, Kron). See src/optimizers/custom_optimizers.py module docstring for exact references and implementation choices. Pilot run on Colab T4 (notebooks/03_optimizer_pilot.ipynb) confirmed all 4 train stably; token_budget locked at 20M tokens/optimizer, batch_size raised to 64.
+
+Full training run (notebooks/04_optimizer_full_training.ipynb) completed on 2027-01-02, all 4 optimizers to 20M tokens. Final val losses: **AdamW 5.098** (best) < MARS 5.150 < Muon 5.240 < **Lion 5.575** (worst). This is a reversal from the 200k-token pilot, where Muon looked best — with more training, AdamW's simpler update caught up and overtook. Throughput was consistent across optimizers (9,873-10,977 tok/s at batch_size=64), peak memory 6.6-6.8 GB of 15.64 GB available. HF Hub checkpoint push hit the same 401 auth issue seen in Milestone 2 (not a code bug — training unaffected, checkpoints saved locally + backed up to Drive).
+
+Next: wire BLEU evaluation into scripts/train_optimizer.py (or a standalone eval script) for the Test BLEU vs tokens plot, then optimizer profiling (mirroring scripts/profile_moe.py, comparing per-step time of the 4 custom optimizers' update rules, not just model fwd/bwd).
 
 ---
 
@@ -229,6 +234,8 @@ push URL, since the fresh runtime had neither).
 |------|-------|------------|--------|
 | 2027-01-01 | HF Hub checkpoint push failed with 401 "Invalid username or password" on every attempt during M2.5 full training | Not fixed in code — training's try/except fallback to local checkpoints worked as designed, no data lost. Root cause: read-only or stale token used in `login()`. Fix for next run: generate a Write-role token at huggingface.co/settings/tokens and pass it explicitly via `login(token=...)`. | [BLOCKED] (operational, not code) |
 | 2027-01-01 | `git push` of results/raw JSONL logs failed repeatedly across several attempts: wrong directory nesting, empty results/raw in fresh clones (empty dirs aren't tracked by git), no git identity configured, and a literal `<TOKEN>` placeholder run as shell redirection syntax | Resolved: `mkdir -p results/raw` before copying from Drive, `git config user.name/email` set explicitly, pushed via `https://{TOKEN}@github.com/...` with a real PAT substituted in | [x] Resolved |
+| 2027-01-02 | Same HF Hub 401 recurred during M3.5 full optimizer training (still unfixed — the suggested Write-role `login(token=...)` fix above was not applied before this run) | Still not fixed in code; training unaffected again (local + Drive fallback). If it keeps recurring, apply the fix noted in the row above before the Milestone 4 decoding runs. | [BLOCKED] (operational, not code) |
+| 2027-01-02 | First attempt at the M3.5 full training run was interrupted (KeyboardInterrupt) after only 11/2441 steps for `adamw` | Not a bug — cell was stopped manually or the runtime was interrupted. Re-ran the training cell to completion on the second attempt; negligible GPU time wasted (~10s). | [x] Resolved |
 
 ---
 
